@@ -923,6 +923,77 @@
     }, delay);
   }
 
+  // ---------- 快捷改令牌页（?token=1，无需先登录） ----------
+  function renderQuickTokenPage() {
+    const app = $('#app');
+    const cur = getCloudToken();
+    app.innerHTML = `
+    <div class="auth-wrap">
+      <div class="auth-card card">
+        <div class="logo">
+          <svg viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#0071e3"/><rect x="18" y="28" width="28" height="22" rx="5" fill="#fff"/><path d="M24 28v-5a8 8 0 0116 0v5" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="39" r="3" fill="#0071e3"/></svg>
+          <span>卖出记录</span>
+        </div>
+        <p class="auth-sub">设置云端同步令牌（GitHub）</p>
+        <div class="field">
+          <label for="qtToken">粘贴新的 GitHub 令牌（ghp_ 或 github_pat_ 开头）</label>
+          <input class="input" id="qtToken" type="password" autocomplete="off" placeholder="粘贴令牌，这里不会显示">
+        </div>
+        <div class="hint" id="qtHint" style="margin:-6px 0 12px">${
+          cur ? '当前已保存令牌（尾号 ' + (cur.length > 4 ? cur.slice(-4) : '') + '）' : '尚未保存令牌'
+        }</div>
+        <div class="msg" id="qtMsg"></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn" id="qtTest" type="button" style="flex:1">检测令牌</button>
+          <button class="btn ghost" id="qtSave" type="button" style="flex:1">保存并返回</button>
+        </div>
+        <button class="btn ghost block" id="qtClear" type="button" style="margin-top:10px">清除已保存令牌</button>
+        <p class="auth-foot">令牌只保存在这台设备上；数据存在 GitHub 仓库（云端）</p>
+        <p class="auth-foot"><a href="./">返回记账页</a></p>
+      </div>
+    </div>`;
+    const msg = $('#qtMsg');
+    const show = (text, cls) => { msg.textContent = text; msg.className = 'msg ' + (cls || ''); };
+    const getT = () => ($('#qtToken').value || '').trim() || getCloudToken();
+    async function checkToken(t) {
+      const r = await fetch('https://api.github.com/repos/guodong-li-0150/sales-ledger/contents/data/store.json?ref=main', {
+        headers: { authorization: 'Bearer ' + t, accept: 'application/vnd.github+json' },
+      });
+      if (r.ok) return { ok: true };
+      if (r.status === 401) return { ok: false, why: '令牌无效（401）' };
+      if (r.status === 404) return { ok: false, why: '令牌有效但无权访问该仓库' };
+      return { ok: false, why: '检测失败（' + r.status + '）' };
+    }
+    $('#qtTest').addEventListener('click', async () => {
+      const t = getT();
+      if (!t) return show('请先粘贴令牌', 'err');
+      show('检测中…', '');
+      try {
+        const res = await checkToken(t);
+        if (res.ok) show('✓ 令牌有效，可以读写云端', 'ok');
+        else show('✗ ' + res.why, 'err');
+      } catch (e) { show('网络错误：' + (e && e.message ? e.message : ''), 'err'); }
+    });
+    $('#qtSave').addEventListener('click', async () => {
+      const t = ($('#qtToken').value || '').trim();
+      if (!t) return show('请先粘贴新令牌，或点“清除已保存令牌”', 'err');
+      show('检测中…', '');
+      try {
+        const res = await checkToken(t);
+        if (!res.ok) return show('✗ ' + res.why + '，未保存', 'err');
+        setCloudToken(t);
+        show('✓ 已保存，正在返回…', 'ok');
+        setTimeout(() => { location.href = './'; }, 600);
+      } catch (e) { show('网络错误：' + (e && e.message ? e.message : ''), 'err'); }
+    });
+    $('#qtClear').addEventListener('click', () => {
+      setCloudToken('');
+      $('#qtHint').textContent = '已清除令牌';
+      $('#qtToken').value = '';
+      show('已清除，请粘贴新令牌', 'ok');
+    });
+  }
+
   // ---------- 启动 ----------
   async function boot() {
     scheduleMidnightRefresh();
@@ -934,6 +1005,11 @@
     if ('serviceWorker' in navigator) {
       try { navigator.serviceWorker.register('./sw.js'); } catch {}
     }
+    // 直接打开「改令牌」入口：网址加 ?token=1（不需要先登录）
+    try {
+      const qs = new URLSearchParams(location.search);
+      if (qs.get('token') === '1') { renderQuickTokenPage(); return; }
+    } catch {}
     if (!state.access) { renderGate(); return; }
     if (state.token) {
       state.deals = LS.get('sl_deals', []);
