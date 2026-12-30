@@ -4,7 +4,7 @@
   'use strict';
   const enc = new TextEncoder();
   const STORE = 'salesLedger.v1';
-  const ACCESS_PW = 'mairuzhang2026';
+  const ACCESS_PW = '070510';
 
   function load() {
     try { return JSON.parse(localStorage.getItem(STORE)) || { users: {}, sessions: {}, products: [], deals: [] }; }
