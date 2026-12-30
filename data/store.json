@@ -1,1 +1,1 @@
-{"products":[],"users":{},"sessions":{},"test":1,"deals":[]}
+{"products":[],"users":{"e55fdd64c8848c3cd7d65c87ad66b437":{"id":"e55fdd64c8848c3cd7d65c87ad66b437","nick":"云端测试9502","salt":"sKkuTFlsod2C3dGLLES1JQ==","hash":"h4oEsY4pfSpuEyOoS6NG86wmi21zeCAmXdjGDATf0dw=","created":1798645131116}},"sessions":{"5c355e2ee76b8ab3f6037d082138a828ce5f0261733cfb579b4cb29f4be07275":{"userId":"e55fdd64c8848c3cd7d65c87ad66b437","expires":1806421131116}},"test":1,"deals":[]}
