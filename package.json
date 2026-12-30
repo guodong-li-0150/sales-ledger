@@ -1,0 +1,14 @@
+﻿{
+  "name": "sales-ledger-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "卖出记录 · 个人独立记账（Render 部署版）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22.5"
+  }
+}
