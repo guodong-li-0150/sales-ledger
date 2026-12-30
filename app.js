@@ -217,11 +217,13 @@
       <section id="tab-home" class="tabpane"></section>
       <section id="tab-deals" class="tabpane hidden"></section>
       <section id="tab-products" class="tabpane hidden"></section>
+      <section id="tab-calc" class="tabpane hidden"></section>
     </div>
     <nav class="bottom"><div class="inner">
       <button data-tab="home" class="${state.tab === 'home' ? 'on' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>记一笔</span></button>
       <button data-tab="deals" class="${state.tab === 'deals' ? 'on' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>明细</span></button>
       <button data-tab="products" class="${state.tab === 'products' ? 'on' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l9-5 9 5-9 5z"/><path d="M3 8v8l9 5 9-5V8"/></svg><span>品名</span></button>
+      <button data-tab="calc" class="${state.tab === 'calc' ? 'on' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 7h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h8"/></svg><span>计算</span></button>
     </div></nav>`;
     $('#btnLogout').addEventListener('click', doLogout);
     $$('nav.bottom button').forEach((b) => b.addEventListener('click', () => { state.tab = b.dataset.tab; switchTab(); }));
@@ -229,6 +231,7 @@
     renderHome();
     renderDeals();
     renderProducts();
+    renderCalc();
     updateNet();
   }
   function switchTab() {
@@ -283,15 +286,9 @@
         <div class="h">卖出记录 <span class="tag">自动算利润</span></div>
         <form id="dealForm" autocomplete="off">
           <div class="form-grid">
-            <div class="field"><label for="fProduct">产品</label>
-              <select class="input" id="fProduct" required>
-                <option value="">选择产品…</option>
-                ${prodOptions}
-                <option value="__custom__">其他（手动填名称）</option>
-              </select>
-            </div>
-            <div class="field"><label for="fCustomName">名称<span style="color:var(--sub)">（选“其他”时填）</span></label>
-              <input class="input" id="fCustomName" placeholder="例如：手工香皂" maxlength="40" disabled>
+            <div class="field"><label for="fProduct">产品名称 <span class="lbl-hint">（可手动输入）</span></label>
+              <input class="input" id="fProduct" list="productList" placeholder="输入或选择产品名称" maxlength="40" required>
+              <datalist id="productList">${prodOptions}</datalist>
             </div>
             <div class="field"><label for="fDate">日期</label><input class="input" id="fDate" type="date" value="${todayStr()}"></div>
             <div class="field"><label for="fQty">数量</label><input class="input" id="fQty" type="number" min="0" step="any" value="1" inputmode="decimal"></div>
@@ -314,18 +311,11 @@
       <div class="deal-list" id="recentDeals"></div>
     `;
 
-    // 产品选择联动
-    const sel = $('#fProduct');
-    const custom = $('#fCustomName');
-    sel.addEventListener('change', () => {
-      const isCustom = sel.value === '__custom__';
-      custom.disabled = !isCustom;
-      if (isCustom) custom.focus();
-    });
+    // 产品名可自由输入
     ['#fBuy', '#fSell', '#fQty'].forEach((s) => $(s).addEventListener('input', updateProfitPreview));
     updateProfitPreview();
     $('#dealForm').addEventListener('submit', onSaveDeal);
-    $('#btnResetDeal').addEventListener('click', () => { $('#dealForm').reset(); $('#fDate').value = todayStr(); $('#fQty').value = '1'; custom.disabled = true; updateProfitPreview(); });
+    $('#btnResetDeal').addEventListener('click', () => { $('#dealForm').reset(); $('#fDate').value = todayStr(); $('#fQty').value = '1'; updateProfitPreview(); });
     $('#goDeals').addEventListener('click', () => { state.tab = 'deals'; switchTab(); });
 
     // 最近 6 条
@@ -355,18 +345,10 @@
 
   async function onSaveDeal(e) {
     e.preventDefault();
-    const sel = $('#fProduct');
-    let product_name, product_id;
-    if (sel.value === '__custom__') {
-      product_name = $('#fCustomName').value.trim();
-      product_id = 'custom';
-      if (!product_name) return toast('请填写产品名称');
-    } else {
-      const opt = sel.selectedOptions[0];
-      product_name = sel.value;
-      product_id = opt ? opt.dataset.id || 'custom' : 'custom';
-      if (!product_name) return toast('请选择产品');
-    }
+    const product_name = String($('#fProduct').value || '').trim();
+    if (!product_name) return toast('请填写产品名称');
+    const matched = state.products.find((p) => p.name === product_name);
+    const product_id = matched ? matched.id : 'custom';
     const body = {
       deal_date: $('#fDate').value || todayStr(),
       product_id,
@@ -677,6 +659,73 @@
     }
     if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
     return rows;
+  }
+
+  // ---------- 计算器 ----------
+  const calc = { expr: '', last: 0 };
+  function renderCalc() {
+    const el = $('#tab-calc');
+    if (!el) return;
+    el.innerHTML = `
+      <div class="section-title" style="margin-top:14px">计算器 <span class="spacer"></span><span class="hint">支持 + − × ÷ 和括号</span></div>
+      <div class="calc">
+        <div class="calc-screen">
+          <div class="calc-expr" id="calcExpr">0</div>
+          <div class="calc-res" id="calcRes"></div>
+        </div>
+        <div class="calc-keys" id="calcKeys">
+          <button data-k="C" class="fun">C</button>
+          <button data-k="⌫" class="fun">⌫</button>
+          <button data-k="(">（</button>
+          <button data-k=")">）</button>
+          <button data-k="÷" class="op">÷</button>
+          <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+          <button data-k="×" class="op">×</button>
+          <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+          <button data-k="−" class="op">−</button>
+          <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+          <button data-k="+" class="op">+</button>
+          <button data-k="0" class="zero">0</button>
+          <button data-k="." class="dot">.</button>
+          <button data-k="=" class="eq">=</button>
+        </div>
+      </div>
+    `;
+    const exprEl = $('#calcExpr'), resEl = $('#calcRes');
+    const show = () => {
+      exprEl.textContent = calc.expr || '0';
+      exprEl.className = 'calc-expr' + (calc.expr.length > 12 ? ' small' : '');
+      resEl.textContent = calc.last ? '上次结果 ' + calc.last : '';
+    };
+    const press = (k) => {
+      if (k === 'C') { calc.expr = ''; calc.last = 0; show(); return; }
+      if (k === '⌫') { calc.expr = calc.expr.slice(0, -1); show(); return; }
+      if (k === '=') {
+        const v = safeEval(calc.expr);
+        if (v !== null) { calc.last = v; calc.expr = String(v); }
+        show(); return;
+      }
+      calc.expr += k; show();
+    };
+    $('#calcKeys').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-k]');
+      if (!b) return;
+      press(b.dataset.k);
+    });
+    show();
+  }
+  function safeEval(expr) {
+    if (!expr) return 0;
+    let s = expr.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-');
+    if (!/^[0-9+\-*/().%\s]*$/.test(s)) return null;
+    try {
+      // 只允许数字和运算符的简单运算
+      const fn = new Function('"use strict"; return (' + s + ')');
+      const v = fn();
+      if (typeof v !== 'number' || !isFinite(v)) return null;
+      const rounded = Math.round((v + Number.EPSILON) * 1e10) / 1e10;
+      return rounded;
+    } catch { return null; }
   }
 
   // ---------- Modal ----------
