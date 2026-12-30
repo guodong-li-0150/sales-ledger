@@ -126,6 +126,10 @@
             <label for="ghToken">云端同步令牌（GitHub）<span style="color:var(--sub);font-weight:400"> · 只存本机，仅首次需要</span></label>
             <input class="input" id="ghToken" type="password" autocomplete="off" placeholder="ghp_ 或 github_pat_ 开头的令牌，数据存云端">
             <div class="hint" id="ghTokenHint"></div>
+            <div style="display:flex;gap:8px;align-items:center;margin-top:4px">
+              <button type="button" class="btn ghost sm" id="btnTestToken">检测令牌</button>
+              <span class="hint" id="tokenTestMsg"></span>
+            </div>
           </div>
           <button class="btn block" id="authSubmit" type="submit">登录</button>
         </form>
@@ -142,13 +146,21 @@
       updateAuthTab();
     });
     $('#authForm').addEventListener('submit', onAuthSubmit);
+    const bt = $('#btnTestToken');
+    if (bt) bt.addEventListener('click', testCloudToken);
     // 云端令牌状态
     const tok = getCloudToken();
     const wrap = $('#cloudTokenWrap');
-    if (tok && wrap) {
-      wrap.classList.add('hidden');
-    } else if ($('#ghTokenHint')) {
-      $('#ghTokenHint').textContent = '数据存到云端（GitHub 仓库），换手机也能看到';
+    const hint = $('#ghTokenHint');
+    // 令牌输入框始终显示（方便更换）；如已保存则提示已连接
+    if (wrap) wrap.classList.remove('hidden');
+    if (hint) {
+      if (tok) {
+        const tail = tok.length > 8 ? tok.slice(-4) : '';
+        hint.textContent = '已保存令牌（尾号 ' + tail + '）· 如需更换请粘贴新令牌（留空则沿用已保存的）';
+      } else {
+        hint.textContent = '数据存到云端（GitHub 仓库），换手机也能看到';
+      }
     }
   }
   function updateAuthTab() {
@@ -194,6 +206,29 @@
     } finally {
       const btn = $('#authSubmit');
       if (btn) btn.disabled = false;
+    }
+  }
+  async function testCloudToken() {
+    const msg = $('#tokenTestMsg');
+    const t = (($('#ghToken') && $('#ghToken').value || '').trim()) || getCloudToken();
+    if (msg) { msg.textContent = '检测中…'; msg.style.color = 'var(--sub)'; }
+    if (!t) { if (msg) { msg.textContent = '请先粘贴令牌'; msg.style.color = 'var(--bad)'; } return; }
+    try {
+      const r = await fetch('https://api.github.com/repos/guodong-li-0150/sales-ledger/contents/data/store.json?ref=main', {
+        headers: { authorization: 'Bearer ' + t, accept: 'application/vnd.github+json' },
+      });
+      if (r.ok) {
+        if (msg) { msg.textContent = '✓ 令牌有效，可读写云端'; msg.style.color = 'var(--good)'; }
+        if ($('#ghToken') && $('#ghToken').value.trim()) { setCloudToken(t); }
+      } else if (r.status === 401) {
+        if (msg) { msg.textContent = '✗ 令牌无效（401）'; msg.style.color = 'var(--bad)'; }
+      } else if (r.status === 404) {
+        if (msg) { msg.textContent = '令牌有效但看不到该仓库（权限不足）'; msg.style.color = 'var(--bad)'; }
+      } else {
+        if (msg) { msg.textContent = '✗ 检测失败（' + r.status + '）'; msg.style.color = 'var(--bad)'; }
+      }
+    } catch (e) {
+      if (msg) { msg.textContent = '网络错误：' + (e.message || ''); msg.style.color = 'var(--bad)'; }
     }
   }
   function showAuthMsg(text, cls) {
