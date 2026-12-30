@@ -25,6 +25,10 @@
     get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
   };
+  // 云端同步令牌（GitHub token，仅存本机 localStorage）
+  function getCloudToken() { try { return localStorage.getItem('sl_gh_token') || ''; } catch { return ''; } }
+  function setCloudToken(t) { try { if (t) localStorage.setItem('sl_gh_token', t); else localStorage.removeItem('sl_gh_token'); } catch {} }
+
   const state = {
     access: LS.get('sl_access', null),
     token: LS.get('sl_token', null),
@@ -118,6 +122,11 @@
             <label for="pwd2">确认密码</label>
             <input class="input" id="pwd2" type="password" autocomplete="new-password" placeholder="再输一遍">
           </div>
+          <div class="field" id="cloudTokenWrap">
+            <label for="ghToken">云端同步令牌（GitHub）<span style="color:var(--sub);font-weight:400"> · 只存本机，仅首次需要</span></label>
+            <input class="input" id="ghToken" type="password" autocomplete="off" placeholder="ghp_ 或 github_pat_ 开头的令牌，数据存云端">
+            <div class="hint" id="ghTokenHint"></div>
+          </div>
           <button class="btn block" id="authSubmit" type="submit">登录</button>
         </form>
         <p class="auth-foot">数据保存在你的账号下，每人各记各的，互不可见</p>
@@ -133,6 +142,14 @@
       updateAuthTab();
     });
     $('#authForm').addEventListener('submit', onAuthSubmit);
+    // 云端令牌状态
+    const tok = getCloudToken();
+    const wrap = $('#cloudTokenWrap');
+    if (tok && wrap) {
+      wrap.classList.add('hidden');
+    } else if ($('#ghTokenHint')) {
+      $('#ghTokenHint').textContent = '数据存到云端（GitHub 仓库），换手机也能看到';
+    }
   }
   function updateAuthTab() {
     const isReg = state.authTab === 'register';
@@ -151,6 +168,9 @@
     if (nick.length < 2) return showAuthMsg('昵称至少 2 个字符', 'err');
     if (pwd.length < 4) return showAuthMsg('密码至少 4 位', 'err');
     if (isReg && pwd !== $('#pwd2').value) return showAuthMsg('两次输入的密码不一样', 'err');
+    const ghTok = ($('#ghToken') && $('#ghToken').value || '').trim();
+    if (!getCloudToken() && !ghTok) return showAuthMsg('请先填写云端同步令牌（GitHub token），数据才能保存到云端', 'err');
+    if (ghTok) setCloudToken(ghTok);
     $('#authSubmit').disabled = true;
     try {
       const data = await api('POST', isReg ? '/register' : '/login', { nick, password: pwd });
@@ -211,7 +231,7 @@
     </header>
     <div class="save-tip"><div class="save-tip-inner">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 11-3-6.7"/><path d="M21 4v5h-5"/></svg>
-      <span>记录会自动保存 · 页面每天 0 点刷新</span>
+      <span>记录保存在云端 · 页面每天 0 点刷新</span>
     </div></div>
     <div class="wrap">
       <section id="tab-home" class="tabpane"></section>
@@ -248,6 +268,7 @@
     try { await api('POST', '/logout'); } catch {}
     state.token = null; state.user = null; state.deals = []; state.products = [];
     try { localStorage.removeItem('sl_token'); localStorage.removeItem('sl_user'); localStorage.removeItem('sl_deals'); localStorage.removeItem('sl_products'); } catch {}
+    // 云端令牌保留（下次登录免重输）
     renderAuth();
   }
 
@@ -537,16 +558,35 @@
       <div class="section-title">产品列表 <span class="spacer"></span><button class="btn ghost sm" id="btnProdExport">导出</button></div>
       <div class="card" style="padding:8px 16px" id="prodList"></div>
       <div class="section-title">数据</div>
-      <div class="card" style="padding:12px 16px;display:flex;gap:8px;flex-wrap:wrap">
+      <div class="card" style="padding:12px 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <button class="btn ghost sm" id="btnProdImport">导入记录 CSV</button>
         <button class="btn ghost sm" id="btnRefresh">刷新数据</button>
         <span class="hint" style="align-self:center">离线时显示上次数据</span>
+      </div>
+      <div class="section-title">云端同步</div>
+      <div class="card" style="padding:14px 16px">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span class="hint" id="tokenState">—</span>
+          <span class="spacer"></span>
+          <button class="btn ghost sm" id="btnChangeToken">更换令牌</button>
+        </div>
+        <div class="hint" style="margin-top:6px">数据存在 GitHub 仓库（云端），换设备登录同一账号即可看到；令牌只存本机。</div>
       </div>
     `;
     renderProductList();
     $('#prodForm').addEventListener('submit', onAddProduct);
     $('#btnProdImport').addEventListener('click', importCsv);
     $('#btnRefresh').addEventListener('click', async () => { await refreshData(); renderApp(); toast('已刷新'); });
+    const ts = $('#tokenState');
+    if (ts) ts.textContent = getCloudToken() ? '已连接云端 ✓' : '尚未设置令牌（无法读写云端）';
+    const bt = $('#btnChangeToken');
+    if (bt) bt.addEventListener('click', () => {
+      const v = prompt('粘贴新的 GitHub 令牌（留空则清除）', '');
+      if (v === null) return;
+      setCloudToken(v.trim());
+      toast(v.trim() ? '已保存新令牌' : '已清除令牌');
+      renderProducts();
+    });
   }
   function renderProductList() {
     const box = $('#prodList');
