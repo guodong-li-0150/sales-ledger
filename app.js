@@ -133,7 +133,7 @@
           </div>
           <button class="btn block" id="authSubmit" type="submit">登录</button>
         </form>
-        <p class="auth-foot">数据保存在你的账号下，每人各记各的，互不可见</p>
+        <p class="auth-foot">数据保存在你的账号下，每人各记各的，互不可见 · <a href="./?token=1">令牌过期？更换令牌</a></p>
       </div>
     </div>`;
     const tabs = $('#authTabs');
@@ -853,7 +853,7 @@
           </div>
           <button class="btn block" id="gateSubmit" type="submit">进入</button>
         </form>
-        <p class="auth-foot">进入后各自注册自己的账号，各记各的账</p>
+        <p class="auth-foot">进入后各自注册自己的账号，各记各的账 · <a href="./?token=1">更换令牌</a></p>
       </div>
     </div>`;
     $('#gateForm').addEventListener('submit', onGateSubmit);

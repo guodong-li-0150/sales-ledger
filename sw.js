@@ -1,7 +1,7 @@
 // 卖出记录 · 离线缓存（v3）
 // 策略：始终以网络为准（cache: 'no-store' 绕过 HTTP 缓存），断网或超时才用缓存兜底；
 // 每次发布新版本（CACHE 常量变化）会自动清掉旧缓存并重新拉取最新文件。
-const CACHE = 'sales-ledger-v11';
+const CACHE = 'sales-ledger-v12';
 const ASSETS = ['./', './index.html', './app.js', './api-shim.js', './manifest.webmanifest', './icon.svg', './version.json'];
 
 self.addEventListener('install', (event) => {
