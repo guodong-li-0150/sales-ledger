@@ -1,0 +1,13 @@
+﻿services:
+  - type: web
+    name: sales-ledger
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /
+    envVars:
+      - key: ACCESS_PASSWORD
+        value: mairuzhang2026
+      - key: DATA_DIR
+        value: /opt/render/project/src/data
