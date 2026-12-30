@@ -96,7 +96,7 @@
     <div class="auth-wrap">
       <div class="auth-card card">
         <div class="logo">
-          <svg viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0f766e"/><rect x="14" y="18" width="36" height="30" rx="5" fill="#fff"/><path d="M14 27h36" stroke="#0f766e" stroke-width="3"/><path d="M23 36l5 4 5-7 5 6 4-5" fill="none" stroke="#0f766e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <svg viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#0071e3"/><rect x="15" y="19" width="34" height="28" rx="6" fill="#fff"/><path d="M15 27h34" stroke="#0071e3" stroke-width="3"/><path d="M23 36l5 4 5-7 5 6 4-5" fill="none" stroke="#0071e3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span>卖出记录</span>
         </div>
         <p class="auth-sub">你自己的账本，手机、电脑都能记</p>
@@ -200,7 +200,7 @@
     <header class="top">
       <div class="top-row">
         <div class="logo">
-          <svg viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0f766e"/><rect x="14" y="18" width="36" height="30" rx="5" fill="#fff"/><path d="M14 27h36" stroke="#0f766e" stroke-width="3"/><path d="M23 36l5 4 5-7 5 6 4-5" fill="none" stroke="#0f766e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <svg viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#0071e3"/><rect x="15" y="19" width="34" height="28" rx="6" fill="#fff"/><path d="M15 27h34" stroke="#0071e3" stroke-width="3"/><path d="M23 36l5 4 5-7 5 6 4-5" fill="none" stroke="#0071e3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span>卖出记录</span>
         </div>
         <div class="spacer"></div>
@@ -209,6 +209,10 @@
         <button class="btn ghost sm" id="btnLogout">退出</button>
       </div>
     </header>
+    <div class="save-tip"><div class="save-tip-inner">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 11-3-6.7"/><path d="M21 4v5h-5"/></svg>
+      <span>记录会自动保存 · 页面每天 0 点刷新</span>
+    </div></div>
     <div class="wrap">
       <section id="tab-home" class="tabpane"></section>
       <section id="tab-deals" class="tabpane hidden"></section>
@@ -286,7 +290,7 @@
                 <option value="__custom__">其他（手动填名称）</option>
               </select>
             </div>
-            <div class="field"><label for="fCustomName">产品名称<span style="color:var(--sub)">（选“其他”时填）</span></label>
+            <div class="field"><label for="fCustomName">名称<span style="color:var(--sub)">（选“其他”时填）</span></label>
               <input class="input" id="fCustomName" placeholder="例如：手工香皂" maxlength="40" disabled>
             </div>
             <div class="field"><label for="fDate">日期</label><input class="input" id="fDate" type="date" value="${todayStr()}"></div>
@@ -699,7 +703,7 @@
     <div class="auth-wrap">
       <div class="auth-card card">
         <div class="logo">
-          <svg viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0f766e"/><rect x="18" y="28" width="28" height="22" rx="4" fill="#fff"/><path d="M24 28v-5a8 8 0 0116 0v5" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="39" r="3" fill="#0f766e"/></svg>
+          <svg viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#0071e3"/><rect x="18" y="28" width="28" height="22" rx="5" fill="#fff"/><path d="M24 28v-5a8 8 0 0116 0v5" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="39" r="3" fill="#0071e3"/></svg>
           <span>卖出记录</span>
         </div>
         <p class="auth-sub">请输入访问密码后进入</p>
@@ -769,8 +773,21 @@
     } catch {}
   }
 
+  // ---------- 每天 0 点自动刷新（到点后页面重载，数据已保存在本地不会丢） ----------
+  function scheduleMidnightRefresh() {
+    const now = new Date();
+    const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 5, 0); // 次日 00:00:05
+    const delay = Math.max(1000, next.getTime() - now.getTime());
+    setTimeout(() => {
+      // 只有页面可见时才刷新，避免后台反复加载
+      if (document.visibilityState === 'visible') location.reload();
+      else setTimeout(scheduleMidnightRefresh, 60 * 1000);
+    }, delay);
+  }
+
   // ---------- 启动 ----------
   async function boot() {
+    scheduleMidnightRefresh();
     checkVersion();
     window.addEventListener('online', () => { updateNet(); if (state.token) refreshData().then(() => toast('已恢复在线')); });
     window.addEventListener('offline', updateNet);
