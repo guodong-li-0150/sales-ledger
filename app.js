@@ -725,7 +725,10 @@
     try {
       const res = await fetch('/api/access', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: pwd }) });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || '访问密码不对');
+      if (!res.ok) {
+        // 可能是旧缓存里的旧密码校验逻辑：提示强制刷新
+        throw new Error((data.error || '访问密码不对') + '（如果刚改过密码，请强制刷新页面 Ctrl+F5 / 清除缓存后重试）');
+      }
       state.access = pwd;
       LS.set('sl_access', pwd);
       if (state.token) {
@@ -743,10 +746,36 @@
     }
   }
 
+  // ---------- 自动版本检测：改了功能/密码后刷新同一网址就能拿到最新 ----------
+  async function checkVersion() {
+    try {
+      const res = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) return;
+      const v = (await res.json()).version;
+      const seen = localStorage.getItem('sl_version');
+      if (v && v !== seen) {
+        localStorage.setItem('sl_version', v);
+        if ('serviceWorker' in navigator) {
+          try {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map((r) => r.update()));
+          } catch {}
+        }
+        const authSh = 'api-shim.js?v=' + v;
+        if (!document.querySelector('script[src*="api-shim.js?v=' + v + '"]')) {
+          location.reload(); // 让浏览器重新拉取带新版本号的脚本
+        }
+      }
+    } catch {}
+  }
+
   // ---------- 启动 ----------
   async function boot() {
+    checkVersion();
     window.addEventListener('online', () => { updateNet(); if (state.token) refreshData().then(() => toast('已恢复在线')); });
     window.addEventListener('offline', updateNet);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersion(); });
+    setInterval(checkVersion, 5 * 60 * 1000);
     if ('serviceWorker' in navigator) {
       try { navigator.serviceWorker.register('./sw.js'); } catch {}
     }
