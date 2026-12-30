@@ -269,15 +269,15 @@
     el.innerHTML = `
       <div class="section-title" style="margin-top:14px">汇总</div>
       <div class="grid2">
-        <div class="card stat big">
-          <div class="k">总净利润</div>
+        <div class="card stat big clickable" id="cardTotalProfit" role="button" tabindex="0" title="点击查看每一笔订单">
+          <div class="k">总净利润 <span class="go"> › </span></div>
           <div class="v ${totalProfit >= 0 ? 'good' : 'bad'}" id="homeTotalProfit">${fmtMoney(totalProfit)}</div>
-          <div class="s">共 ${deals.length} 笔 · 销售额 ${fmtMoney(totalRev)}</div>
+          <div class="s">共 ${deals.length} 笔 · 销售额 ${fmtMoney(totalRev)} · 点击查看明细</div>
         </div>
-        <div class="card stat big">
-          <div class="k">今天（${t}）</div>
+        <div class="card stat big clickable" id="cardTodayProfit" role="button" tabindex="0" title="点击查看今天的订单">
+          <div class="k">今天（${t}） <span class="go"> › </span></div>
           <div class="v ${todayProfit >= 0 ? 'good' : 'bad'}">${fmtMoney(todayProfit)}</div>
-          <div class="s">${todayDeals.length} 笔 · 本月 ${fmtMoney(monthProfit)}</div>
+          <div class="s">${todayDeals.length} 笔 · 本月 ${fmtMoney(monthProfit)} · 点击查看今天明细</div>
         </div>
       </div>
 
@@ -322,6 +322,13 @@
     const recent = deals.slice(0, 6);
     $('#recentDeals').innerHTML = recent.length ? recent.map(dealRowHtml).join('') : '<div class="empty">还没有记录，记下第一笔吧</div>';
     bindDealOps($('#recentDeals'));
+
+    // 点汇总卡片 -> 看每一笔订单（明细页）
+    const openDeals = () => { state.filter = { q: '', from: '', to: '' }; state.tab = 'deals'; switchTab(); renderDeals(); };
+    const ct = $('#cardTotalProfit');
+    if (ct) { ct.addEventListener('click', openDeals); ct.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDeals(); } }); }
+    const cd = $('#cardTodayProfit');
+    if (cd) { cd.addEventListener('click', () => { state.filter = { q: '', from: todayStr(), to: todayStr() }; state.tab = 'deals'; switchTab(); renderDeals(); }); cd.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cd.click(); } }); }
 
     {
       const hint = $('#offlineHint');
