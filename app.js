@@ -183,7 +183,14 @@
       renderApp();
       toast(isReg ? '注册成功，开始记账吧' : '欢迎回来');
     } catch (err) {
-      showAuthMsg(err.message || '网络错误，请重试', 'err');
+      const m = String(err && err.message || '');
+      const isTokenErr = /401|令牌无效|Bad credentials/i.test(m);
+      if (isTokenErr) {
+        const wrap = $('#cloudTokenWrap'); if (wrap) wrap.classList.remove('hidden');
+        const hint = $('#ghTokenHint'); if (hint) hint.textContent = '令牌无效或已过期，请重新粘贴有效的 GitHub 令牌后重试';
+        const f = $('#ghToken'); if (f) { f.value = ''; try { f.focus(); } catch {} }
+      }
+      showAuthMsg(m || '网络错误，请重试', 'err');
     } finally {
       const btn = $('#authSubmit');
       if (btn) btn.disabled = false;

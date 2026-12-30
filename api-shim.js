@@ -31,6 +31,9 @@
   async function loadStore() {
     const r = await fetch(`${API}/repos/${REPO}/contents/${FILE}?ref=${BRANCH}`, { headers: ghHeaders(), cache: 'no-store' });
     if (r.status === 404) return { sha: null, data: emptyStore() };
+    if (r.status === 401) {
+      throw new Error('令牌无效或已过期（401）——请在「品名 → 云端同步」里点「更换令牌」重新粘贴有效的 GitHub 令牌');
+    }
     if (!r.ok) {
       const t = await r.text().catch(() => '');
       throw new Error('读取云端失败(' + r.status + ')' + (t ? '：' + t.slice(0, 120) : ''));
@@ -48,6 +51,9 @@
     };
     if (sha) body.sha = sha;
     const r = await fetch(`${API}/repos/${REPO}/contents/${FILE}`, { method: 'PUT', headers: ghHeaders(), body: JSON.stringify(body), cache: 'no-store' });
+    if (r.status === 401) {
+      throw new Error('令牌无效或已过期（401）——请在「品名 → 云端同步」里点「更换令牌」重新粘贴有效的 GitHub 令牌');
+    }
     if (!r.ok) {
       const t = await r.text().catch(() => '');
       let msg = t.slice(0, 160);
