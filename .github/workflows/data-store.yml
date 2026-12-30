@@ -1,0 +1,12 @@
+name: data-store
+on:
+  workflow_dispatch:
+  repository_dispatch:
+    types: [store-read]
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: reply
+        run: echo ok
